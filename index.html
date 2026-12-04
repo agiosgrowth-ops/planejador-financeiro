@@ -564,7 +564,7 @@ input,button,select,textarea{font-family:inherit}
 
     <button class="btn-primary" onclick="salvarSettings()"><i class="ti ti-device-floppy"></i> Salvar configurações</button>
     <button class="btn-ghost" onclick="fazerLogout()"><i class="ti ti-logout"></i> Sair da conta</button>
-    <button class="btn-danger" onclick="resetarDados()"><i class="ti ti-trash"></i> Apagar todos os meus dados</button>
+    <button class="btn-danger" onclick="resetarDados()"><i class="ti ti-trash"></i> Apagar TODOS os meus lançamentos (irreversível)</button>
     <button class="btn-ghost" style="margin-top:4px" onclick="document.getElementById('settingsModal').classList.add('hidden')">Fechar</button>
   </div>
 </div>
@@ -853,7 +853,7 @@ async function carregarEMostrar(){
   var meta=(_user&&_user.user_metadata)||{};
   var cadastroCompleto=!!p&&(meta.setup_done===true||parseFloat(p.renda)>0||parseFloat(p.salario_base)>0);
   if(!cadastroCompleto){
-    if(p&&p.nome) document.getElementById('setupNome').value=p.nome;
+    document.getElementById('setupNome').value='';
     showScreen('setupScreen');return;
   }
   perfil={nome:p.nome||'',renda:parseFloat(p.renda)||0,metaPadrao:parseFloat(p.meta_padrao)||0,salarioBase:parseFloat(p.salario_base)||0};
@@ -1062,9 +1062,19 @@ async function salvarSettings(){
 }
 
 async function resetarDados(){
-  if(!confirm('Apagar TODOS os seus dados financeiros? Esta ação é irreversível.')) return;
-  await _sb.from('monthly_data').delete().eq('user_id',_user.id);
-  await _sb.from('profiles').delete().eq('id',_user.id);
+  var conf=prompt('ATENÇÃO: isto apaga TODOS os seus lançamentos e NÃO dá para desfazer.\n\nUm arquivo de backup será baixado antes de apagar.\n\nIsto NÃO é para limpar login/senha salvos no navegador.\n\nPara confirmar, digite APAGAR:');
+  if(conf===null||conf.trim().toUpperCase()!=='APAGAR'){showToast('Nada foi apagado.');return;}
+  // Backup automático antes de apagar
+  var bk=await _sb.from('monthly_data').select('*').eq('user_id',_user.id);
+  if(bk.error){showToast('Não foi possível gerar o backup. Nada foi apagado.');return;}
+  var blob=new Blob([JSON.stringify({exportado:new Date().toISOString(),perfil:perfil,meses:bk.data},null,2)],{type:'application/json'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='backup-planejador-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  var d1=await _sb.from('monthly_data').delete().eq('user_id',_user.id);
+  var d2=await _sb.from('profiles').delete().eq('id',_user.id);
+  if(d1.error||d2.error){showToast('Erro ao apagar. Tente novamente.');return;}
   document.getElementById('settingsModal').classList.add('hidden');
   dados={};
   _user=null;
