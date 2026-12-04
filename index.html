@@ -1420,7 +1420,7 @@ function normalizarExtras(x){
     orcamento:{fixa:parseFloat(o.fixa)||0,variavel:parseFloat(o.variavel)||0,outros:parseFloat(o.outros)||0},
     reserva:{meta:parseFloat(r.meta)||0,atual:parseFloat(r.atual)||0,prazo:parseInt(r.prazo,10)||12},
     dividas:Array.isArray(x.dividas)?x.dividas.map(function(d){return {id:d.id||('d'+Date.now()+Math.floor(Math.random()*1000)),nome:d.nome||'',parcela:parseFloat(d.parcela)||0,total:parseInt(d.total,10)||0,pagas:parseInt(d.pagas,10)||0,original:parseFloat(d.original)||0};}):[],
-    calc:{inicial:parseFloat(c.inicial)||0,aporte:parseFloat(c.aporte)||0,taxa:(c.taxa===undefined||c.taxa==='')?10:(parseFloat(c.taxa)||0),per:c.per==='m'?'m':'a',anos:parseInt(c.anos,10)||10,meta:parseFloat(c.meta)||0}
+    calc:{inicial:parseFloat(c.inicial)||0,aporte:parseFloat(c.aporte)||0,taxa:(c.taxa===undefined||c.taxa==='')?10:(parseFloat(c.taxa)||0),per:(c.per==='m'||c.per==='d')?c.per:'a',prazo:parseInt(c.prazo!==undefined?c.prazo:c.anos,10)||10,uni:(c.uni==='d'||c.uni==='m')?c.uni:'a',meta:parseFloat(c.meta)||0}
   };
 }
 function agendarSalvarExtras(){
@@ -1588,23 +1588,29 @@ function pagarParcela(id){
 }
 
 // ── Calculadora de juros compostos ──
+// n = meses (pode ser fracionado). Aporte entra ao fim de cada mês completo.
 function calcFV(P,A,i,n){
-  if(i===0) return P+A*n;
-  var g=Math.pow(1+i,n);
-  return P*g+A*(g-1)/i;
+  var mf=Math.floor(n+1e-9), fr=n-mf;
+  if(i===0) return P+A*mf;
+  var g=Math.pow(1+i,mf);
+  return (P*g+A*(g-1)/i)*Math.pow(1+i,fr);
 }
+var CALC_MAX={d:21900,m:720,a:60};
+function calcMeses(c){ return c.uni==='d'?c.prazo/30:(c.uni==='m'?c.prazo:c.prazo*12); }
+function calcTaxaMes(c){ var t=c.taxa/100; return c.per==='a'?Math.pow(1+t,1/12)-1:(c.per==='d'?Math.pow(1+t,30)-1:t); }
+function calcPrazoTxt(c){ var p=c.prazo; return p+' '+(c.uni==='d'?(p===1?'dia':'dias'):(c.uni==='m'?(p===1?'mês':'meses'):(p===1?'ano':'anos'))); }
 function calcCardHTML(){
   var c=extras.calc;
   var h='<div class="card"><div class="card-title">Simulador de rentabilidade futura (juros compostos)</div>';
   h+='<div class="form-grid">';
   h+='<div><div class="mini-lbl">Valor inicial (R$)</div><input class="mini-in" id="cInicial" type="number" step="any" min="0" value="'+numIn(c.inicial)+'" oninput="onCalcChange()"><button class="link-btn" onclick="usarTotalInvestido()">Usar total investido do mês</button></div>';
   h+='<div><div class="mini-lbl">Aporte mensal (R$)</div><input class="mini-in" id="cAporte" type="number" step="any" min="0" value="'+numIn(c.aporte)+'" oninput="onCalcChange()"></div>';
-  h+='<div><div class="mini-lbl">Taxa (%)</div><div style="display:flex;gap:6px"><input class="mini-in" id="cTaxa" type="number" step="any" min="0" value="'+numIn(c.taxa)+'" oninput="onCalcChange()"><select class="mini-in" id="cPer" style="width:86px" onchange="onCalcChange()"><option value="a"'+(c.per==='a'?' selected':'')+'>ao ano</option><option value="m"'+(c.per==='m'?' selected':'')+'>ao mês</option></select></div></div>';
-  h+='<div><div class="mini-lbl">Prazo (anos)</div><input class="mini-in" id="cAnos" type="number" min="1" max="60" value="'+numIn(c.anos)+'" oninput="onCalcChange()"></div>';
+  h+='<div><div class="mini-lbl">Taxa (%)</div><div style="display:flex;gap:6px"><input class="mini-in" id="cTaxa" type="number" step="any" min="0" value="'+numIn(c.taxa)+'" oninput="onCalcChange()"><select class="mini-in" id="cPer" style="width:90px" onchange="onCalcChange()"><option value="a"'+(c.per==='a'?' selected':'')+'>ao ano</option><option value="m"'+(c.per==='m'?' selected':'')+'>ao mês</option><option value="d"'+(c.per==='d'?' selected':'')+'>ao dia</option></select></div></div>';
+  h+='<div><div class="mini-lbl">Prazo</div><div style="display:flex;gap:6px"><input class="mini-in" id="cPrazo" type="number" min="1" max="'+CALC_MAX[c.uni]+'" value="'+numIn(c.prazo)+'" oninput="onCalcChange()"><select class="mini-in" id="cUni" style="width:90px" onchange="onCalcChange()"><option value="d"'+(c.uni==='d'?' selected':'')+'>dias</option><option value="m"'+(c.uni==='m'?' selected':'')+'>meses</option><option value="a"'+(c.uni==='a'?' selected':'')+'>anos</option></select></div></div>';
   h+='<div class="span2"><div class="mini-lbl">Meta de patrimônio (opcional, R$)</div><input class="mini-in" id="cMeta" type="number" step="any" min="0" value="'+numIn(c.meta)+'" oninput="onCalcChange()"></div>';
   h+='</div><div id="calcOut"></div>';
   h+='<div style="position:relative;height:240px;margin-top:6px"><canvas id="invChart"></canvas></div>';
-  h+='<div class="disclaimer">Simulação com taxa constante e sem considerar impostos, taxas ou inflação. Não é garantia de rentabilidade: investimentos variam conforme o produto e o mercado.</div></div>';
+  h+='<div class="disclaimer">Simulação com taxa constante e sem considerar impostos, taxas ou inflação. Mês considerado com 30 dias; aporte mensal entra ao fim de cada mês completo. Não é garantia de rentabilidade: investimentos variam conforme o produto e o mercado.</div></div>';
   return h;
 }
 function usarTotalInvestido(){
@@ -1616,34 +1622,43 @@ function onCalcChange(){
     inicial:parseFloat(document.getElementById('cInicial').value)||0,
     aporte:parseFloat(document.getElementById('cAporte').value)||0,
     taxa:parseFloat(document.getElementById('cTaxa').value)||0,
-    per:document.getElementById('cPer').value==='m'?'m':'a',
-    anos:Math.min(Math.max(parseInt(document.getElementById('cAnos').value,10)||1,1),60),
+    per:(function(v){return (v==='m'||v==='d')?v:'a';})(document.getElementById('cPer').value),
+    uni:(function(v){return (v==='d'||v==='m')?v:'a';})(document.getElementById('cUni').value),
+    prazo:parseInt(document.getElementById('cPrazo').value,10)||1,
     meta:parseFloat(document.getElementById('cMeta').value)||0
   };
+  extras.calc.prazo=Math.min(Math.max(extras.calc.prazo,1),CALC_MAX[extras.calc.uni]);
+  var pz=document.getElementById('cPrazo'); if(pz) pz.max=CALC_MAX[extras.calc.uni];
   agendarSalvarExtras();
   atualizarCalc();
 }
 function atualizarCalc(){
   var c=extras.calc, out=document.getElementById('calcOut'); if(!out) return;
-  var t=c.taxa/100, i=c.per==='a'?Math.pow(1+t,1/12)-1:t, n=c.anos*12;
-  var fv=calcFV(c.inicial,c.aporte,i,n), inv=c.inicial+c.aporte*n, rend=fv-inv;
+  var i=calcTaxaMes(c), n=calcMeses(c), mf=Math.floor(n+1e-9), pt=calcPrazoTxt(c);
+  var fv=calcFV(c.inicial,c.aporte,i,n), inv=c.inicial+c.aporte*mf, rend=fv-inv;
   var h='<div class="res-grid">';
   h+='<div class="res-box"><div class="k">Total investido</div><div class="v" style="color:#c4b5ff">'+fmtR(inv)+'</div></div>';
   h+='<div class="res-box"><div class="k">Rendimento (juros)</div><div class="v" style="color:'+(rend>=0?'var(--pos)':'var(--neg)')+'">'+(rend>=0?'+':'')+fmtR(rend)+'</div></div>';
-  h+='<div class="res-box"><div class="k">Patrimônio em '+c.anos+' '+(c.anos===1?'ano':'anos')+'</div><div class="v" style="color:var(--pos)">'+fmtR(fv)+'</div></div>';
+  h+='<div class="res-box"><div class="k">Patrimônio em '+pt+'</div><div class="v" style="color:var(--pos)">'+fmtR(fv)+'</div></div>';
   h+='</div>';
   if(c.meta>0){
-    var g=Math.pow(1+i,n), need;
-    if(i===0) need=(c.meta-c.inicial)/n; else need=(c.meta-c.inicial*g)*i/(g-1);
-    if(need<=0) h+='<div class="orc-sub"><span class="pill pos">✓ Só com o valor inicial você já atinge '+fmtR(c.meta)+' em '+c.anos+' anos</span></div>';
+    var G=Math.pow(1+i,n), base=c.inicial*G, need=null;
+    if(mf>0) need=(i===0)?(c.meta-base)/mf:(c.meta-base)/(((Math.pow(1+i,mf)-1)/i)*Math.pow(1+i,n-mf));
+    if(base>=c.meta) h+='<div class="orc-sub"><span class="pill pos">✓ Só com o valor inicial você já atinge '+fmtR(c.meta)+' em '+pt+'</span></div>';
+    else if(need===null) h+='<div class="orc-sub"><span class="pill neg">Faltam '+fmtR(c.meta-fv)+' para a meta</span> <span>Prazo menor que 1 mês: não há aporte mensal no período.</span></div>';
     else{
       var ok=fv>=c.meta;
       h+='<div class="orc-sub" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+(ok?'<span class="pill pos">✓ Meta atingida com esse plano</span>':'<span class="pill neg">Faltam '+fmtR(c.meta-fv)+' para a meta</span>')+'<span>Aporte mensal necessário para '+fmtR(c.meta)+': <b style="color:'+(ok?'var(--pos)':'var(--warn)')+'">'+fmtR(need)+'</b></span></div>';
     }
   }
   out.innerHTML=h;
+  // Pontos do gráfico (em meses) com granularidade conforme o prazo
+  var pts=[], step, lbl;
+  if(n<=3){ var dias=Math.round(n*30); step=Math.max(1,Math.ceil(dias/60)); for(var d=0;d<=dias;d+=step) pts.push([d/30,d===0?'Hoje':d+'d']); if(pts[pts.length-1][0]<n-1e-9) pts.push([n,dias+'d']); }
+  else if(n<=36){ for(var m=0;m<=mf;m++) pts.push([m,m===0?'Hoje':m+'m']); if(n-mf>1e-9) pts.push([n,Math.round(n*30)+'d']); }
+  else { step=n<=120?6:12; for(var m2=0;m2<=mf;m2+=step) pts.push([m2,m2===0?'Hoje':(m2%12===0?(m2/12)+'a':(m2/12).toFixed(1).replace('.',',')+'a')]); if(pts[pts.length-1][0]<n-1e-9) pts.push([n,(n/12).toFixed(1).replace('.',',')+'a']); }
   var labels=[],serieInv=[],serieAc=[];
-  for(var y=0;y<=c.anos;y++){labels.push(y===0?'Hoje':y+'a');serieInv.push(+(c.inicial+c.aporte*12*y).toFixed(2));serieAc.push(+calcFV(c.inicial,c.aporte,i,y*12).toFixed(2));}
+  pts.forEach(function(p){ labels.push(p[1]); serieInv.push(+(c.inicial+c.aporte*Math.floor(p[0]+1e-9)).toFixed(2)); serieAc.push(+calcFV(c.inicial,c.aporte,i,p[0]).toFixed(2)); });
   var cv=document.getElementById('invChart'); if(!cv||typeof Chart==='undefined') return;
   if(invChart){invChart.destroy();invChart=null;}
   invChart=new Chart(cv.getContext('2d'),{
