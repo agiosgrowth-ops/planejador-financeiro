@@ -841,11 +841,22 @@ function fmtRawBR(v){return fmtRaw(v).replace('.',',');}
 // ═══════════════════════════════════════════
 async function carregarEMostrar(){
   showScreen('loadingScreen');
-  var pRes=await _sb.from('profiles').select('*').eq('id',_user.id).single();
-  if(!pRes.data){showScreen('setupScreen');return;}
-  var p=pRes.data;
-  perfil={nome:p.nome||'',renda:p.renda||0,metaPadrao:p.meta_padrao||0,salarioBase:p.salario_base||0};
+  var pRes=await _sb.from('profiles').select('*').eq('id',_user.id).maybeSingle();
+  if(pRes.error){
+    // Falha de rede/servidor: nunca cair no cadastro inicial (evita sobrescrever dados existentes)
+    document.getElementById('loadingScreen').innerHTML='<div style="color:#e05252;padding:24px;text-align:center">Não foi possível carregar seus dados.<br><br><button class="btn-primary" onclick="location.reload()">Tentar novamente</button></div>';
+    return;
+  }
+  // Carrega os meses salvos ANTES de qualquer tela, para nunca sobrescrever com dados vazios
   await carregarTodosMeses();
+  var p=pRes.data;
+  var meta=(_user&&_user.user_metadata)||{};
+  var cadastroCompleto=!!p&&(meta.setup_done===true||parseFloat(p.renda)>0||parseFloat(p.salario_base)>0);
+  if(!cadastroCompleto){
+    if(p&&p.nome) document.getElementById('setupNome').value=p.nome;
+    showScreen('setupScreen');return;
+  }
+  perfil={nome:p.nome||'',renda:parseFloat(p.renda)||0,metaPadrao:parseFloat(p.meta_padrao)||0,salarioBase:parseFloat(p.salario_base)||0};
   mostrarApp();
 }
 
@@ -862,8 +873,8 @@ async function carregarTodosMeses(){
   garantirMeses();
   var res=await _sb.from('monthly_data').select('*').eq('user_id',_user.id).eq('ano',curAno);
   if(res.data){res.data.forEach(function(row){
-    var m=row.mes;
-    if(m<0||m>11) return;
+    var m=parseInt(row.mes,10);
+    if(isNaN(m)||m<0||m>11) return;
     dados[m]={
       entradas:row.entradas||dados[m].entradas,
       fixa:row.fixa||dados[m].fixa,
@@ -881,8 +892,8 @@ async function carregarAno(ano){
   for(var m=0;m<12;m++) temp[m]=mesVazio();
   var res=await _sb.from('monthly_data').select('*').eq('user_id',_user.id).eq('ano',ano);
   if(res.data){res.data.forEach(function(row){
-    var m=row.mes;
-    if(m<0||m>11) return;
+    var m=parseInt(row.mes,10);
+    if(isNaN(m)||m<0||m>11) return;
     temp[m]={
       entradas:row.entradas||temp[m].entradas,
       fixa:row.fixa||temp[m].fixa,
@@ -944,7 +955,8 @@ function onTopSalarioChange(el){
   perfil.renda=v;
   clearTimeout(_salarioTimer);
   _salarioTimer=setTimeout(async function(){
-    await _sb.from('profiles').upsert({id:_user.id,nome:perfil.nome,renda:v,meta_padrao:perfil.metaPadrao,salario_base:v,updated_at:new Date().toISOString()});
+    var pr3=await _sb.from('profiles').upsert({id:_user.id,nome:perfil.nome,renda:v,meta_padrao:perfil.metaPadrao,salario_base:v,updated_at:new Date().toISOString()});
+    if(pr3.error) showToast('Erro ao salvar o salário.');
     renderAll();
   },900);
 }
@@ -974,11 +986,25 @@ async function salvarSetup(){
     banco3:document.getElementById('sBanco3').value||''
   };
   if(!nome){showToast('Informe seu nome.');return;}
-  await _sb.from('profiles').upsert({id:_user.id,nome:nome,renda:renda,meta_padrao:meta,salario_base:renda,updated_at:new Date().toISOString()});
+  var pr=await _sb.from('profiles').upsert({id:_user.id,nome:nome,renda:renda,meta_padrao:meta,salario_base:renda,updated_at:new Date().toISOString()});
+  if(pr.error){showToast('Erro ao salvar seu cadastro. Tente novamente.');return;}
   perfil={nome:nome,renda:renda,metaPadrao:meta,salarioBase:renda};
   garantirMeses();
-  // Set div default for all months
-  for(var m=0;m<12;m++) dados[m].div=Object.assign({},div);
+  // Set div default for all months (só nos meses ainda sem divisão salva)
+  for(var m=0;m<12;m++){ if(!dados[m].div) dados[m].div=Object.assign({},div); }
+  var ups=[];
+  for(var k=0;k<12;k++){
+    var dk=dados[k];
+    ups.push(_sb.from('monthly_data').upsert({
+      user_id:_user.id,ano:curAno,mes:k,
+      entradas:dk.entradas,fixa:dk.fixa,variavel:dk.variavel,outros:dk.outros,
+      investimentos:dk.investimentos,divisao:dk.div,meta:dk.meta,
+      updated_at:new Date().toISOString()
+    },{onConflict:'user_id,ano,mes'}));
+  }
+  var rs=await Promise.all(ups);
+  if(rs.some(function(x){return x.error;})){showToast('Erro ao salvar os meses. Tente novamente.');return;}
+  try{ await _sb.auth.updateUser({data:{setup_done:true}}); }catch(e){}
   mostrarApp();
 }
 
@@ -1012,7 +1038,8 @@ async function salvarSettings(){
   var somaPct=div.pct1+div.pct2+div.pct3;
   if(somaPct!==100){showToast('A soma das porcentagens precisa ser 100% (está em '+somaPct+'%).');return;}
 
-  await _sb.from('profiles').upsert({id:_user.id,nome:nome,renda:renda,meta_padrao:meta,updated_at:new Date().toISOString()});
+  var pr2=await _sb.from('profiles').upsert({id:_user.id,nome:nome,renda:renda,meta_padrao:meta,salario_base:renda,updated_at:new Date().toISOString()});
+  if(pr2.error){showToast('Erro ao salvar as configurações. Tente novamente.');return;}
   perfil.nome=nome;perfil.renda=renda;perfil.metaPadrao=meta;
 
   var promises=[];
