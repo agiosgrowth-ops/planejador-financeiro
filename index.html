@@ -896,12 +896,15 @@ async function carregarAno(ano){
   return temp;
 }
 
-async function salvarMes(){
+async function salvarMes(anoAlvo,mesAlvo){
   if(!_user) return;
-  var m=curMes, d=dados[m];
+  var ano=(anoAlvo!==undefined)?anoAlvo:curAno;
+  var m=(mesAlvo!==undefined)?mesAlvo:curMes;
+  var d=dados[m];
+  if(!d) return;
   setSyncStatus('pending');
   var r=await _sb.from('monthly_data').upsert({
-    user_id:_user.id,ano:curAno,mes:m,
+    user_id:_user.id,ano:ano,mes:m,
     entradas:d.entradas,fixa:d.fixa,variavel:d.variavel,outros:d.outros,
     investimentos:d.investimentos,divisao:d.div,meta:d.meta,
     updated_at:new Date().toISOString()
@@ -909,9 +912,30 @@ async function salvarMes(){
   setSyncStatus(r.error?'error':'ok');
 }
 
+// Guarda o mês/ano que estava ativo no momento em que o agendamento foi criado,
+// pra não salvar no mês errado se o usuário trocar de mês/aba antes do timer disparar.
+var _pendingSaveAno=null, _pendingSaveMes=null;
+
 function agendarSalvar(){
+  _pendingSaveAno=curAno;
+  _pendingSaveMes=curMes;
   clearTimeout(_saveTimer);
-  _saveTimer=setTimeout(salvarMes,1200);
+  _saveTimer=setTimeout(function(){
+    var ano=_pendingSaveAno, mes=_pendingSaveMes;
+    _saveTimer=null;_pendingSaveAno=null;_pendingSaveMes=null;
+    salvarMes(ano,mes);
+  },1200);
+}
+
+// Força o salvamento imediato de qualquer alteração pendente (chamado antes de
+// trocar de mês/aba, fechar a aba ou minimizar o navegador).
+function flushSalvar(){
+  if(_saveTimer){
+    clearTimeout(_saveTimer);
+    var ano=_pendingSaveAno, mes=_pendingSaveMes;
+    _saveTimer=null;_pendingSaveAno=null;_pendingSaveMes=null;
+    salvarMes(ano,mes);
+  }
 }
 
 var _salarioTimer=null;
@@ -1057,6 +1081,8 @@ function renderTopChips(){
 
 function mudarMes(m){
   salvarCamposAtivos();
+  agendarSalvar();
+  flushSalvar();
   curMes=m;
   curFiltro='';
   renderMonthBar();
@@ -1066,6 +1092,8 @@ function mudarMes(m){
 
 function navTo(nav){
   salvarCamposAtivos();
+  agendarSalvar();
+  flushSalvar();
   curNav=nav;
   curFiltro='';
   var navs=['painel','entradas','saidas','investimentos','anual'];
@@ -2017,6 +2045,16 @@ function escHtml(s){
   });
 
   await carregarEMostrar();
+
+  // Salva qualquer alteração pendente assim que a aba perde o foco, é minimizada
+  // ou o usuário fecha o navegador — evita perder dados digitados nos últimos
+  // segundos antes do timer de salvamento automático disparar.
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='hidden'){ salvarCamposAtivos(); flushSalvar(); }
+  });
+  window.addEventListener('pagehide',function(){
+    salvarCamposAtivos(); flushSalvar();
+  });
 })();
 </script>
 </body>
