@@ -88,6 +88,26 @@ input,button,select,textarea{font-family:inherit}
 /* ═══════════════════════════════════════════
    UPDATE PASSWORD SCREEN
 ═══════════════════════════════════════════ */
+/* ═══ ACESSO / DEMO / ADMIN ═══ */
+#bloqueioScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.blq-comprar{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;margin-top:4px}
+.blq-comprar.off{opacity:.45;pointer-events:none}
+.auth-hint{font-size:12px;color:#a3e06a;text-align:center;margin:-6px 0 14px}
+.demo-banner{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:rgba(251,176,64,.12);border-bottom:1px solid rgba(251,176,64,.3);color:var(--txt);font-size:13px;text-align:center}
+.demo-banner b{color:#fbb040}
+.demo-banner a{color:#0f1117;background:#a3e06a;border-radius:6px;padding:4px 10px;font-weight:600;text-decoration:none;font-size:12px}
+.demo-banner a.off{display:none}
+.adm-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bdr);font-size:13px}
+.adm-row .em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-row .st{font-size:11px;color:var(--txt2);white-space:nowrap}
+.adm-mini{background:transparent;border:1px solid var(--bdr2);color:var(--txt2);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}
+.adm-mini:hover{color:var(--txt);background:var(--inp)}
+.adm-mini.ok{border-color:rgba(163,224,106,.4);color:#a3e06a}
+.adm-list{max-height:220px;overflow-y:auto}
+.adm-empty{font-size:12px;color:var(--txt3);padding:8px 0}
+.adm-msg{font-size:12px;margin-top:8px;min-height:16px}
+.adm-inline{display:flex;gap:8px;align-items:center;margin-top:8px}
+.adm-code{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.03em}
 #updatePasswordScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
 .upw-box{background:var(--card);border:1px solid var(--bdr2);border-radius:16px;padding:32px;width:100%;max-width:380px}
 .upw-title{font-size:18px;font-weight:700;margin-bottom:6px}
@@ -449,11 +469,31 @@ select.mini-in{padding-right:6px}
       <button class="auth-tab active" onclick="setAuthMode('login')">Entrar</button>
       <button class="auth-tab" onclick="setAuthMode('signup')">Criar conta</button>
     </div>
+    <div class="auth-hint hidden" id="authHint"></div>
     <div class="fg"><label class="fl">E-mail</label><input class="fi" id="authEmail" type="email" placeholder="seu@email.com" autocomplete="email"></div>
     <div class="fg"><label class="fl">Senha</label><input class="fi" id="authPw" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="fg hidden" id="fgConfirm"><label class="fl">Confirmar senha</label><input class="fi" id="authPwConfirm" type="password" placeholder="••••••••" autocomplete="new-password"></div>
     <button class="btn-primary" onclick="fazerAuth()" id="authBtn">Entrar</button>
     <div class="forgot-link"><a onclick="recuperarSenha()">Esqueci minha senha</a></div>
+  </div>
+</div>
+
+<!-- Bloqueio (acesso expirado / teste encerrado) -->
+<div id="bloqueioScreen" class="hidden">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="auth-logo-icon"><i class="ti ti-lock"></i></div>
+      <h1 id="blqTitulo">Seu teste gratuito terminou</h1>
+      <p id="blqSub">Seus lançamentos continuam salvos. Libere o acesso vitalício e continue exatamente de onde parou.</p>
+    </div>
+    <a class="btn-primary blq-comprar" id="blqComprar" target="_blank" rel="noopener"><i class="ti ti-lock-open"></i> <span>Liberar acesso vitalício</span></a>
+    <div class="modal-section-label" style="margin-top:20px">Já tem um código de acesso?</div>
+    <div class="adm-inline">
+      <input class="fi" id="blqCodigo" placeholder="PF-XXXXX-XXXXX" maxlength="20" style="text-transform:uppercase" onkeydown="if(event.key==='Enter')resgatarCodigo()">
+      <button class="btn-primary" style="width:auto;padding:10px 16px" id="blqAtivarBtn" onclick="resgatarCodigo()">Ativar</button>
+    </div>
+    <div id="blqMsg" class="auth-err hidden" style="margin-top:10px"></div>
+    <button class="btn-ghost" onclick="fazerLogout()"><i class="ti ti-logout"></i> Sair da conta</button>
   </div>
 </div>
 
@@ -502,6 +542,11 @@ select.mini-in{padding-right:6px}
 
 <!-- Main App -->
 <div id="mainApp">
+  <!-- Banner do teste grátis -->
+  <div class="demo-banner hidden" id="demoBanner">
+    <span><i class="ti ti-clock"></i> Teste grátis: <b id="demoRestante">--</b></span>
+    <a id="demoComprar" target="_blank" rel="noopener">Liberar acesso vitalício</a>
+  </div>
   <!-- Topbar -->
   <div class="topbar">
     <div class="topbar-logo"><div class="logo-badge"><i class="ti ti-wallet"></i></div> <span>Planejador Financeiro</span></div>
@@ -513,6 +558,7 @@ select.mini-in{padding-right:6px}
     <div class="topbar-actions">
       <div class="icon-btn" onclick="abrirCopiar()" title="Copiar mês"><i class="ti ti-copy"></i></div>
       <div class="icon-btn" onclick="abrirPeriodo()" title="Relatório por período"><i class="ti ti-calendar-stats"></i></div>
+      <div class="icon-btn hidden" id="btnAdmin" onclick="abrirAdmin()" title="Painel de acesso"><i class="ti ti-shield-lock"></i></div>
       <div class="icon-btn" onclick="document.getElementById('settingsModal').classList.remove('hidden')" title="Ferramentas"><i class="ti ti-settings"></i></div>
     </div>
   </div>
@@ -608,6 +654,62 @@ select.mini-in{padding-right:6px}
     <button class="btn-ghost" onclick="fazerLogout()"><i class="ti ti-logout"></i> Sair da conta</button>
     <button class="btn-danger" onclick="resetarDados()"><i class="ti ti-trash"></i> Apagar TODOS os meus lançamentos (irreversível)</button>
     <button class="btn-ghost" style="margin-top:4px" onclick="document.getElementById('settingsModal').classList.add('hidden')">Fechar</button>
+  </div>
+</div>
+
+<!-- Admin: painel de acesso -->
+<div class="modal-overlay hidden" id="adminModal">
+  <div class="modal-box" style="max-width:560px">
+    <div class="modal-title"><i class="ti ti-shield-lock"></i> Painel de acesso</div>
+    <div class="modal-sub">Libere e-mails, acompanhe quem está testando e gerencie códigos.</div>
+
+    <div class="modal-section-label">Liberar acesso por e-mail</div>
+    <input class="fi2" id="admEmail" type="email" placeholder="email@cliente.com" style="margin-top:8px">
+    <div class="adm-inline">
+      <select class="fi2" id="admDur" onchange="document.getElementById('admMin').classList.toggle('hidden',this.value!=='custom')">
+        <option value="vit">Vitalício</option>
+        <option value="60">60 minutos</option>
+        <option value="1440">24 horas</option>
+        <option value="10080">7 dias</option>
+        <option value="43200">30 dias</option>
+        <option value="525600">12 meses</option>
+        <option value="custom">Personalizado (minutos)</option>
+      </select>
+      <input class="fi2 hidden" id="admMin" type="number" min="1" placeholder="min" style="width:100px">
+    </div>
+    <button class="btn-primary" style="margin-top:8px" onclick="admLiberar()"><i class="ti ti-check"></i> Liberar</button>
+    <div class="adm-msg" id="admMsg"></div>
+
+    <div class="modal-section-label">Cadastros sem acesso</div>
+    <div class="adm-list" id="admSemAcesso"></div>
+
+    <div class="modal-section-label">Acessos liberados</div>
+    <input class="fi2" id="admBusca" placeholder="Buscar e-mail..." oninput="admRenderLista()" style="margin-top:8px">
+    <div class="adm-list" id="admLista"></div>
+
+    <div class="modal-section-label">Códigos de acesso</div>
+    <div class="adm-inline">
+      <input class="fi2" id="admQtd" type="number" min="1" max="200" value="10" style="width:90px">
+      <button class="adm-mini ok" style="padding:9px 12px" onclick="admGerarCodigos()">Gerar códigos vitalícios</button>
+      <button class="adm-mini" style="padding:9px 12px" onclick="admCopiarDisponiveis()">Copiar disponíveis</button>
+    </div>
+    <div class="adm-msg" id="admCodMsg"></div>
+    <div class="adm-list" id="admCodigos"></div>
+
+    <div class="modal-section-label">Configurações</div>
+    <label class="fl" style="margin-top:8px">Duração do teste grátis (minutos)</label>
+    <div class="adm-inline" style="margin-top:0">
+      <input class="fi2" id="admDemoMin" type="number" min="1" max="43200">
+      <button class="adm-mini ok" style="padding:9px 12px" onclick="admSalvarDemo()">Salvar</button>
+    </div>
+    <label class="fl" style="margin-top:12px">Link do botão de compra (checkout)</label>
+    <div class="adm-inline" style="margin-top:0">
+      <input class="fi2" id="admLink" placeholder="https://pay.hotmart.com/...">
+      <button class="adm-mini ok" style="padding:9px 12px" onclick="admSalvarLink()">Salvar</button>
+    </div>
+    <div class="adm-msg" id="admCfgMsg"></div>
+
+    <button class="btn-ghost" style="margin-top:14px" onclick="document.getElementById('adminModal').classList.add('hidden')">Fechar</button>
   </div>
 </div>
 
@@ -748,7 +850,7 @@ var _extratoLinhas=[];
 //  SCREEN MANAGEMENT
 // ═══════════════════════════════════════════
 function showScreen(id){
-  ['loadingScreen','authScreen','updatePasswordScreen','setupScreen'].forEach(function(s){
+  ['loadingScreen','authScreen','updatePasswordScreen','setupScreen','bloqueioScreen'].forEach(function(s){
     document.getElementById(s).classList.add('hidden');
   });
   document.getElementById('mainApp').style.display='none';
@@ -781,6 +883,7 @@ function setAuthMode(m){
   document.querySelectorAll('.auth-tab').forEach(function(el,i){el.classList.toggle('active',(m==='login'&&i===0)||(m==='signup'&&i===1));});
   document.getElementById('fgConfirm').classList.toggle('hidden',m==='login');
   document.getElementById('authBtn').textContent=m==='login'?'Entrar':'Criar conta';
+  atualizarHintDemo();
   hideAuthErr();
 }
 function showAuthErr(msg){var el=document.getElementById('authErr');el.textContent=msg;el.classList.remove('hidden');}
@@ -842,6 +945,7 @@ function traduzErr(msg){
 
 async function fazerLogout(){
   document.getElementById('settingsModal').classList.add('hidden');
+  pararContagemDemo();
   await _sb.auth.signOut();
   _user=null;
   dados={};
@@ -883,6 +987,7 @@ function fmtRawBR(v){return fmtRaw(v).replace('.',',');}
 // ═══════════════════════════════════════════
 async function carregarEMostrar(){
   showScreen('loadingScreen');
+  if(!(await verificarAcesso())) return;
   var pRes=await _sb.from('profiles').select('*').eq('id',_user.id).maybeSingle();
   if(pRes.error){
     // Falha de rede/servidor: nunca cair no cadastro inicial (evita sobrescrever dados existentes)
@@ -2362,6 +2467,214 @@ function escHtml(s){
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+
+// ═══════════════════════════════════════════
+//  ACESSO: DEMO, BLOQUEIO E PAINEL ADMIN
+// ═══════════════════════════════════════════
+var _acesso=null, _ehAdmin=false, _demoTimer=null, _demoFim=0, _relOffset=0;
+var _cfgPub={demo_minutos:'60',link_compra:''};
+var _admAcessos=[], _admCodigos=[];
+
+async function carregarCfgPublica(){
+  try{ var r=await _sb.rpc('config_publica'); if(!r.error&&r.data) _cfgPub=r.data; }catch(e){}
+  atualizarHintDemo();
+}
+function atualizarHintDemo(){
+  var el=document.getElementById('authHint'); if(!el) return;
+  var min=parseInt(_cfgPub.demo_minutos,10)||60;
+  el.textContent='Crie sua conta e teste grátis por '+fmtDuracao(min)+'.';
+  el.classList.toggle('hidden',_authMode!=='signup');
+}
+function fmtDuracao(min){
+  if(min%1440===0) return (min/1440)+' '+(min===1440?'dia':'dias');
+  if(min%60===0) return (min/60)+' '+(min===60?'hora':'horas');
+  return min+' minutos';
+}
+function aplicarLinkCompra(el){
+  if(!el) return;
+  var link=(_cfgPub.link_compra||'').trim();
+  if(/^https:\/\//i.test(link)){ el.href=link; el.classList.remove('off'); }
+  else{ el.removeAttribute('href'); el.classList.add('off'); }
+}
+
+async function verificarAcesso(){
+  await carregarCfgPublica();
+  var r=await _sb.rpc('meu_acesso');
+  // Se a checagem falhar por rede, não trava o cliente aqui: o próprio banco é quem bloqueia os dados.
+  if(r.error){ console.warn('Verificação de acesso indisponível:',r.error.message); return true; }
+  var a=r.data||{};
+  if(!a.ativo && !a.tem_registro){
+    var d=await _sb.rpc('iniciar_demo');
+    if(!d.error){ var r2=await _sb.rpc('meu_acesso'); if(!r2.error&&r2.data) a=r2.data; }
+  }
+  _acesso=a;
+  try{ var ad=await _sb.rpc('eh_admin'); _ehAdmin=!ad.error&&ad.data===true; }catch(e){ _ehAdmin=false; }
+  document.getElementById('btnAdmin').classList.toggle('hidden',!_ehAdmin);
+  if(!a.ativo){ mostrarBloqueio(); return false; }
+  iniciarContagemDemo();
+  return true;
+}
+
+function iniciarContagemDemo(){
+  pararContagemDemo();
+  var a=_acesso||{}, banner=document.getElementById('demoBanner');
+  if(a.vitalicio||!a.valido_ate){ banner.classList.add('hidden'); return; }
+  _relOffset=(Date.parse(a.agora)||Date.now())-Date.now();
+  _demoFim=Date.parse(a.valido_ate);
+  aplicarLinkCompra(document.getElementById('demoComprar'));
+  banner.classList.remove('hidden');
+  tickDemo();
+  _demoTimer=setInterval(tickDemo,1000);
+}
+function pararContagemDemo(){
+  if(_demoTimer){ clearInterval(_demoTimer); _demoTimer=null; }
+  var b=document.getElementById('demoBanner'); if(b) b.classList.add('hidden');
+}
+function tickDemo(){
+  var rest=_demoFim-(Date.now()+_relOffset);
+  if(rest<=0){ encerrarDemo(); return; }
+  var tot=Math.floor(rest/1000), d=Math.floor(tot/86400), h=Math.floor(tot%86400/3600), m=Math.floor(tot%3600/60), s=tot%60;
+  var txt=d>0?(d+'d '+h+'h restantes'):(h>0?(h+'h '+String(m).padStart(2,'0')+'min restantes'):(m+':'+String(s).padStart(2,'0')+' restantes'));
+  document.getElementById('demoRestante').textContent=txt;
+}
+function encerrarDemo(){
+  pararContagemDemo();
+  try{ salvarCamposAtivos(); flushSalvar(); }catch(e){}
+  setTimeout(mostrarBloqueio,800);
+}
+function mostrarBloqueio(){
+  pararContagemDemo();
+  document.querySelectorAll('.modal-overlay').forEach(function(m){ m.classList.add('hidden'); });
+  var a=_acesso||{};
+  document.getElementById('blqTitulo').textContent=a.valido_ate?'Seu período de acesso terminou':'Acesso não liberado';
+  aplicarLinkCompra(document.getElementById('blqComprar'));
+  var temLink=/^https:\/\//i.test((_cfgPub.link_compra||'').trim());
+  document.querySelector('#blqComprar span').textContent=temLink?'Liberar acesso vitalício':'Compra disponível em breve';
+  document.getElementById('blqMsg').classList.add('hidden');
+  document.getElementById('blqCodigo').value='';
+  showScreen('bloqueioScreen');
+}
+async function resgatarCodigo(){
+  var inp=document.getElementById('blqCodigo'), msg=document.getElementById('blqMsg'), btn=document.getElementById('blqAtivarBtn');
+  var cod=(inp.value||'').trim().toUpperCase();
+  if(!cod){ msg.textContent='Digite o código.'; msg.classList.remove('hidden'); return; }
+  btn.disabled=true;
+  var r=await _sb.rpc('resgatar_codigo',{p_codigo:cod});
+  btn.disabled=false;
+  if(r.error||!r.data||!r.data.ok){
+    msg.textContent=(r.data&&r.data.erro)||'Não foi possível ativar o código. Tente novamente.';
+    msg.classList.remove('hidden'); return;
+  }
+  carregarEMostrar();
+}
+
+// ---------- Painel admin ----------
+function admMsg(id,txt,ok){ var el=document.getElementById(id); el.textContent=txt||''; el.style.color=ok?'#a3e06a':'#e05252'; }
+function fmtDataHora(v){ if(!v) return ''; var d=new Date(v); return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
+
+async function abrirAdmin(){
+  if(!_ehAdmin) return;
+  document.getElementById('adminModal').classList.remove('hidden');
+  admMsg('admMsg',''); admMsg('admCodMsg',''); admMsg('admCfgMsg','');
+  document.getElementById('admDemoMin').value=parseInt(_cfgPub.demo_minutos,10)||60;
+  document.getElementById('admLink').value=_cfgPub.link_compra||'';
+  await admCarregar();
+}
+async function admCarregar(){
+  var res=await Promise.all([_sb.rpc('admin_listar'),_sb.rpc('admin_sem_acesso'),_sb.rpc('admin_listar_codigos')]);
+  if(res[0].error){ admMsg('admMsg','Erro ao carregar: '+res[0].error.message); return; }
+  _admAcessos=res[0].data||[];
+  _admCodigos=(res[2].data)||[];
+  var sem=(res[1].data)||[], el=document.getElementById('admSemAcesso');
+  el.innerHTML=sem.length?sem.map(function(u){
+    return '<div class="adm-row"><span class="em">'+escHtml(u.email)+'</span><span class="st">'+fmtDataHora(u.criado_em)+'</span>'+
+      '<button class="adm-mini ok" data-email="'+escHtml(u.email)+'" onclick="admLiberarRapido(this.dataset.email)">Liberar vitalício</button></div>';
+  }).join(''):'<div class="adm-empty">Ninguém aguardando liberação.</div>';
+  admRenderLista(); admRenderCodigos();
+}
+function admRenderLista(){
+  var q=(document.getElementById('admBusca').value||'').toLowerCase().trim();
+  var lista=_admAcessos.filter(function(a){ return !q||a.email.indexOf(q)>=0; });
+  var el=document.getElementById('admLista');
+  if(!lista.length){ el.innerHTML='<div class="adm-empty">Nenhum acesso encontrado.</div>'; return; }
+  el.innerHTML=lista.map(function(a){
+    var st=a.vitalicio?'<span class="pill pos">Vitalício</span>':(a.ativo?'<span class="pill warn">Até '+fmtDataHora(a.valido_ate)+'</span>':'<span class="pill neg">Expirado</span>');
+    var conta=a.tem_conta?'':' <span class="st">(sem conta ainda)</span>';
+    var btn=a.ativo?'<button class="adm-mini" data-email="'+escHtml(a.email)+'" onclick="admRevogar(this.dataset.email)">Revogar</button>'
+                   :'<button class="adm-mini ok" data-email="'+escHtml(a.email)+'" onclick="admLiberarRapido(this.dataset.email)">Liberar vitalício</button>';
+    return '<div class="adm-row"><span class="em" title="'+escHtml(a.email)+'">'+escHtml(a.email)+conta+'</span>'+st+btn+'</div>';
+  }).join('');
+}
+function admRenderCodigos(){
+  var el=document.getElementById('admCodigos');
+  if(!_admCodigos.length){ el.innerHTML='<div class="adm-empty">Nenhum código gerado.</div>'; return; }
+  var disp=_admCodigos.filter(function(c){return !c.usado_em;}), usados=_admCodigos.filter(function(c){return c.usado_em;});
+  admMsg('admCodMsg',disp.length+(disp.length===1?' disponível':' disponíveis')+' · '+usados.length+(usados.length===1?' usado':' usados'),true);
+  el.innerHTML=disp.concat(usados).map(function(c){
+    var st=c.usado_em?'<span class="st">usado por '+escHtml(c.usado_por_email)+' em '+fmtDataHora(c.usado_em)+'</span>'
+                     :'<button class="adm-mini" data-c="'+escHtml(c.codigo)+'" onclick="admCopiar(this.dataset.c,this)">Copiar</button>';
+    return '<div class="adm-row"><span class="em adm-code" style="'+(c.usado_em?'opacity:.5;text-decoration:line-through':'')+'">'+escHtml(c.codigo)+'</span>'+st+'</div>';
+  }).join('');
+}
+async function admLiberar(){
+  var email=(document.getElementById('admEmail').value||'').trim().toLowerCase();
+  var dur=document.getElementById('admDur').value, vit=dur==='vit', min=null;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ admMsg('admMsg','Digite um e-mail válido.'); return; }
+  if(!vit){ min=dur==='custom'?parseInt(document.getElementById('admMin').value,10):parseInt(dur,10); if(!(min>0)){ admMsg('admMsg','Informe os minutos.'); return; } }
+  var r=await _sb.rpc('admin_liberar',{p_email:email,p_vitalicio:vit,p_minutos:min});
+  if(r.error){ admMsg('admMsg','Erro: '+r.error.message); return; }
+  admMsg('admMsg','Acesso liberado para '+email+(vit?' (vitalício).':' ('+fmtDuracao(min)+').'),true);
+  document.getElementById('admEmail').value='';
+  admCarregar();
+}
+async function admLiberarRapido(email){
+  var r=await _sb.rpc('admin_liberar',{p_email:email,p_vitalicio:true,p_minutos:null});
+  if(r.error){ admMsg('admMsg','Erro: '+r.error.message); return; }
+  admMsg('admMsg','Acesso vitalício liberado para '+email+'.',true);
+  admCarregar();
+}
+async function admRevogar(email){
+  if(!confirm('Revogar o acesso de '+email+'?\nA pessoa verá a tela de bloqueio no próximo acesso. Os dados dela continuam salvos.')) return;
+  var r=await _sb.rpc('admin_revogar',{p_email:email});
+  if(r.error){ admMsg('admMsg','Erro: '+r.error.message); return; }
+  admMsg('admMsg','Acesso revogado: '+email,true);
+  admCarregar();
+}
+async function admGerarCodigos(){
+  var q=parseInt(document.getElementById('admQtd').value,10);
+  if(!(q>=1&&q<=200)){ admMsg('admCodMsg','Quantidade entre 1 e 200.'); return; }
+  var r=await _sb.rpc('admin_gerar_codigos',{p_qtd:q,p_vitalicio:true,p_minutos:null,p_obs:'Gerado pelo painel'});
+  if(r.error){ admMsg('admCodMsg','Erro: '+r.error.message); return; }
+  await admCarregar();
+  admMsg('admCodMsg',q+' códigos vitalícios gerados.',true);
+}
+function copiarTexto(t){
+  if(navigator.clipboard&&window.isSecureContext) return navigator.clipboard.writeText(t);
+  var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); return Promise.resolve();
+}
+function admCopiar(c,btn){ copiarTexto(c).then(function(){ btn.textContent='Copiado!'; setTimeout(function(){btn.textContent='Copiar';},1500); }); }
+function admCopiarDisponiveis(){
+  var disp=_admCodigos.filter(function(c){return !c.usado_em;}).map(function(c){return c.codigo;});
+  if(!disp.length){ admMsg('admCodMsg','Nenhum código disponível.'); return; }
+  copiarTexto(disp.join('\n')).then(function(){ admMsg('admCodMsg',disp.length+' códigos copiados.',true); });
+}
+async function admSalvarDemo(){
+  var m=parseInt(document.getElementById('admDemoMin').value,10);
+  var r=await _sb.rpc('admin_config_demo',{p_minutos:m});
+  if(r.error){ admMsg('admCfgMsg','Erro: '+r.error.message); return; }
+  _cfgPub.demo_minutos=String(m);
+  admMsg('admCfgMsg','Teste grátis agora dura '+fmtDuracao(m)+' (vale para novos cadastros).',true);
+}
+async function admSalvarLink(){
+  var l=(document.getElementById('admLink').value||'').trim();
+  var r=await _sb.rpc('admin_salvar_link',{p_link:l});
+  if(r.error){ admMsg('admCfgMsg','Erro: '+r.error.message); return; }
+  _cfgPub.link_compra=l;
+  aplicarLinkCompra(document.getElementById('demoComprar'));
+  admMsg('admCfgMsg',l?'Link de compra salvo.':'Link removido (botão aparece como "em breve").',true);
+}
+
 // ═══════════════════════════════════════════
 //  INIT
 // ═══════════════════════════════════════════
@@ -2390,7 +2703,7 @@ function escHtml(s){
 
   var sessRes=await _sb.auth.getSession();
   var session=sessRes.data&&sessRes.data.session;
-  if(!session){showScreen('authScreen');return;}
+  if(!session){showScreen('authScreen');carregarCfgPublica();return;}
   _user=session.user;
 
   _sb.auth.onAuthStateChange(function(event,sess){
