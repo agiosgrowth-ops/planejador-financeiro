@@ -7,6 +7,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="google" content="notranslate">
 <title>Planejador Financeiro</title>
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1117">
+<meta name="application-name" content="Planejador Financeiro">
+<meta name="apple-mobile-web-app-title" content="Planejador">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -134,6 +142,23 @@ input,button,select,textarea{font-family:inherit}
 .logo-badge{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#a3e06a,#6fcf97);display:flex;align-items:center;justify-content:center;color:#0f1117;font-size:16px;flex-shrink:0}
 .topbar-salary{display:flex;align-items:center;gap:8px;background:var(--inp);border:1px solid var(--bdr2);border-radius:9px;padding:5px 10px;flex-shrink:0}
 .topbar-salary-label{font-size:10px;color:var(--txt2);white-space:nowrap;display:flex;align-items:center;gap:4px;font-weight:500}
+.topbar-upd{display:flex;flex-direction:column;gap:1px;background:var(--inp);border:1px solid var(--bdr2);border-radius:9px;padding:4px 10px;flex-shrink:0}
+.topbar-upd-label{font-size:10px;color:var(--txt2);white-space:nowrap;display:flex;align-items:center;gap:4px;font-weight:500}
+.topbar-upd-val{font-size:12px;font-weight:700;color:var(--txt);white-space:nowrap}
+#resAtual::placeholder,.tv::placeholder{color:var(--txt3);font-size:12px}
+@media(max-width:1300px){.topbar-upd-label .lbl-txt{display:none}.topbar-upd{padding:5px 8px}}
+.upd-mobile{display:none;font-size:11px;color:var(--txt2);text-align:center;padding:4px 8px;background:var(--card);border-bottom:1px solid var(--bdr)}
+.upd-mobile b{color:var(--txt)}
+@media(max-width:767px){.topbar-upd{display:none}.upd-mobile{display:block}}
+.hov-tip{position:fixed;z-index:10000;pointer-events:none;background:#0b0e16;color:#f0f2f8;border:1px solid rgba(255,255,255,.18);border-radius:9px;padding:8px 11px;font-size:12px;line-height:1.45;max-width:min(290px,90vw);white-space:pre-line;box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0;transition:opacity .12s}
+.hov-tip.on{opacity:1}
+.hov-tip b{color:#a3e06a}
+.val-tip{position:fixed;z-index:9999;background:var(--card);border:1px solid var(--bdr2);border-radius:10px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:min(340px,92vw);font-size:12px;color:var(--txt2)}
+.val-tip.hidden{display:none}
+.val-modes{display:flex;gap:6px;margin-bottom:6px}
+.val-modes button{flex:1;background:var(--inp2);color:var(--txt);border:1px solid var(--bdr2);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.val-modes button.on{background:#a3e06a;color:#14141c;border-color:#a3e06a}
+.val-formula b{color:var(--txt)}
 .topbar-salary-input{background:transparent;border:none;color:var(--txt);font-size:13px;font-weight:700;width:80px;outline:none}
 .topbar-chips{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
 .topbar-chips::-webkit-scrollbar{display:none}
@@ -555,6 +580,7 @@ select.mini-in{padding-right:6px}
       <span class="topbar-salary-label"><i class="ti ti-calendar"></i> Salário base</span>
       <input type="number" class="topbar-salary-input" id="topSalario" min="0" value="0" oninput="onTopSalarioChange(this)">
     </div>
+    <div class="topbar-upd" id="ultAtual" title="Última vez que você alterou valores (só mudanças de valores contam, abrir o app não)"><span class="topbar-upd-label"><i class="ti ti-history"></i><span class="lbl-txt"> Última atualização</span></span><span class="topbar-upd-val" id="ultAtualTxt">—</span></div>
     <div class="topbar-actions">
       <div class="icon-btn" onclick="abrirCopiar()" title="Copiar mês"><i class="ti ti-copy"></i></div>
       <div class="icon-btn" onclick="abrirPeriodo()" title="Relatório por período"><i class="ti ti-calendar-stats"></i></div>
@@ -563,6 +589,7 @@ select.mini-in{padding-right:6px}
     </div>
   </div>
 
+  <div class="upd-mobile" id="updMobile"><i class="ti ti-history"></i> Última atualização: <b id="updMobileTxt">—</b></div>
   <!-- Top nav -->
   <div class="top-nav" id="topNav">
     <div class="nav-item active" onclick="navTo('painel')"><i class="ti ti-layout-dashboard"></i>Painel</div>
@@ -1102,6 +1129,7 @@ var _salarioTimer=null;
 function onTopSalarioChange(el){
   var v=parseFloat(el.value)||0;
   perfil.renda=v;
+  marcarAtualizacao();
   clearTimeout(_salarioTimer);
   _salarioTimer=setTimeout(async function(){
     var pr3=await _sb.from('profiles').upsert({id:_user.id,nome:perfil.nome,renda:v,meta_padrao:perfil.metaPadrao,salario_base:v,updated_at:new Date().toISOString()});
@@ -1263,6 +1291,7 @@ function renderTopChips(){
   h+='<div class="chip">Saldo: <b style="color:'+(saldo>=0?'#a3e06a':'#e05252')+'">'+fmtR(saldo)+'</b></div>';
   if(inv>0) h+='<div class="chip">Invest.: <b>'+fmtR(inv)+'</b></div>';
   document.getElementById('topChips').innerHTML=h;
+  renderUltAtual();
 }
 
 function mudarMes(m){
@@ -1440,6 +1469,7 @@ function onMetaChange(){
   var v=parseFloat(document.getElementById('metaVal').value)||0;
   var d2=document.getElementById('metaDesc').value||'';
   dados[curMes].meta={valor:v,descricao:d2};
+  marcarAtualizacao();
   agendarSalvar();
 }
 
@@ -1525,6 +1555,7 @@ function normalizarExtras(x){
     orcamento:{fixa:parseFloat(o.fixa)||0,variavel:parseFloat(o.variavel)||0,outros:parseFloat(o.outros)||0},
     reserva:{meta:parseFloat(r.meta)||0,atual:parseFloat(r.atual)||0,prazo:parseInt(r.prazo,10)||12},
     dividas:Array.isArray(x.dividas)?x.dividas.map(function(d){return {id:d.id||('d'+Date.now()+Math.floor(Math.random()*1000)),nome:d.nome||'',parcela:parseFloat(d.parcela)||0,total:parseInt(d.total,10)||0,pagas:parseInt(d.pagas,10)||0,original:parseFloat(d.original)||0};}):[],
+    ultAtual:parseInt(x.ultAtual,10)||0,
     calc:{inicial:parseFloat(c.inicial)||0,aporte:parseFloat(c.aporte)||0,taxa:(c.taxa===undefined||c.taxa==='')?10:(parseFloat(c.taxa)||0),per:(c.per==='m'||c.per==='d')?c.per:'a',prazo:parseInt(c.prazo!==undefined?c.prazo:c.anos,10)||10,uni:(c.uni==='d'||c.uni==='m')?c.uni:'a',meta:parseFloat(c.meta)||0}
   };
 }
@@ -1567,6 +1598,7 @@ function orcCardHTML(){
 }
 function onOrcChange(k,el){
   extras.orcamento[k]=parseFloat(el.value)||0;
+  marcarAtualizacao();
   agendarSalvarExtras();
   var o=document.getElementById('orcOut_'+k); if(o) o.innerHTML=orcOutHTML(k);
 }
@@ -1599,20 +1631,20 @@ function reservaCardHTML(){
   var h='<div class="card"><div class="card-title">Reserva de emergência</div>';
   h+='<div class="form-grid" style="grid-template-columns:repeat(3,1fr)">';
   h+='<div><div class="mini-lbl">Meta (R$)</div><input class="mini-in" id="resMeta" type="number" step="any" min="0" value="'+numIn(r.meta)+'" oninput="onReservaChange()"></div>';
-  h+='<div><div class="mini-lbl">Já guardado (R$)</div><input class="mini-in" id="resAtual" type="number" step="any" min="0" value="'+numIn(r.atual)+'" oninput="onReservaChange()"></div>';
+  h+='<div><div class="mini-lbl">Já guardado (R$)</div><input class="mini-in" id="resAtual" type="text" inputmode="decimal" autocomplete="off" data-vkind="reserva" value="'+(r.atual?fmtRawBR(r.atual):'')+'" placeholder="+0,00 / −0,00" onfocus="valFocus(this)" oninput="valInput(this)" onblur="valBlur(this)" onkeydown="valKey(event,this)"></div>';
   h+='<div><div class="mini-lbl">Prazo (meses)</div><input class="mini-in" id="resPrazo" type="number" min="1" value="'+numIn(r.prazo)+'" oninput="onReservaChange()"></div>';
   h+='</div><div id="resOut">'+reservaOutHTML()+'</div></div>';
   return h;
 }
 function onReservaChange(){
-  extras.reserva={meta:parseFloat(document.getElementById('resMeta').value)||0,atual:parseFloat(document.getElementById('resAtual').value)||0,prazo:parseInt(document.getElementById('resPrazo').value,10)||12};
-  agendarSalvarExtras();
+  extras.reserva={meta:parseFloat(document.getElementById('resMeta').value)||0,atual:extras.reserva.atual||0,prazo:parseInt(document.getElementById('resPrazo').value,10)||12};
+  marcarAtualizacao();
   document.getElementById('resOut').innerHTML=reservaOutHTML();
 }
 function sugerirReserva(m){
   var d=dados[curMes], g=somaArr(d.fixa)+somaArr(d.variavel)+somaArr(d.outros);
   extras.reserva.meta=Math.round(g*m*100)/100;
-  agendarSalvarExtras(); renderPainel();
+  marcarAtualizacao(); renderPainel();
 }
 
 // ── Dívidas ──
@@ -1669,7 +1701,7 @@ function renderDividas(){
 }
 function addDivida(){
   extras.dividas.push({id:'d'+Date.now()+Math.floor(Math.random()*1000),nome:'',parcela:0,total:0,pagas:0,original:0});
-  agendarSalvarExtras(); renderDividas();
+  marcarAtualizacao(); renderDividas();
 }
 function delDivida(id){
   _pendingDel={cat:'__divida',id:id};
@@ -1681,7 +1713,7 @@ function onDividaChange(id,f,el){
   if(f==='nome') x.nome=el.value;
   else if(f==='parcela'||f==='original') x[f]=parseFloat(el.value)||0;
   else x[f]=parseInt(el.value,10)||0;
-  agendarSalvarExtras();
+  if(f!=='nome') marcarAtualizacao(); else agendarSalvarExtras();
   if(f!=='nome'){
     var o=document.getElementById('divOut_'+id); if(o) o.innerHTML=dividaOutHTML(x);
     var r=document.getElementById('divResumo'); if(r) r.innerHTML=dividasResumoHTML();
@@ -1689,7 +1721,7 @@ function onDividaChange(id,f,el){
 }
 function pagarParcela(id){
   var x=findDivida(id); if(!x||x.pagas>=x.total) return;
-  x.pagas++; agendarSalvarExtras(); renderDividas();
+  x.pagas++; marcarAtualizacao(); renderDividas();
 }
 
 // ── Calculadora de juros compostos ──
@@ -1843,7 +1875,7 @@ function renderInvestimentos(){
     h+='<input class="txtin" value="'+escHtml(item.nome||'')+'" placeholder="Investimento" data-id="'+item.id+'" data-f="nome" data-t="investimentos" oninput="onItemChange(this)">';
     h+='<input class="txtin" value="'+escHtml(item.local||'')+'" placeholder="Corretora/banco" data-id="'+item.id+'" data-f="local" data-t="investimentos" oninput="onItemChange(this)">';
     h+='<input class="txtin inv-obs" value="'+escHtml(item.obs||'')+'" placeholder="Obs." data-id="'+item.id+'" data-f="obs" data-t="investimentos" oninput="onItemChange(this)">';
-    h+='<input class="tv" type="text" inputmode="decimal" value="'+fmtRawBR(item.valor)+'" data-id="'+item.id+'" data-f="valor" data-t="investimentos" oninput="onItemChange(this)" onblur="onItemBlurValor(this)">';
+    h+=valInputHTML(item.valor,'data-id="'+item.id+'" data-f="valor" data-t="investimentos"');
     h+='<button class="del-btn" onclick="delItem(\'investimentos\',\''+item.id+'\')"><i class="ti ti-trash"></i></button>';
     h+='</div>';
   });
@@ -2113,7 +2145,7 @@ function tblItens(items,tipo,color){
     h+='<div class="tbl-row" id="row_'+item.id+'">';
     h+='<input class="txtin" value="'+escHtml(item.nome||'')+'" placeholder="Descrição" data-id="'+item.id+'" data-f="nome" data-t="'+catKey+'" oninput="onItemChange(this)">';
     h+='<input class="txtin" value="'+escHtml(item.obs||'')+'" placeholder="Obs." data-id="'+item.id+'" data-f="obs" data-t="'+catKey+'" oninput="onItemChange(this)">';
-    h+='<input class="tv" type="text" inputmode="decimal" value="'+fmtRawBR(item.valor)+'" data-id="'+item.id+'" data-f="valor" data-t="'+catKey+'" oninput="onItemChange(this)" onblur="onItemBlurValor(this)">';
+    h+=valInputHTML(item.valor,'data-id="'+item.id+'" data-f="valor" data-t="'+catKey+'"');
     h+='<button class="del-btn" onclick="delItem(\''+catKey+'\',\''+item.id+'\')"><i class="ti ti-trash"></i></button>';
     h+='</div>';
   });
@@ -2132,6 +2164,7 @@ function addItem(tipo){
   dados[curMes][cat].push(item);
   renderAll();
   agendarSalvar();
+  marcarAtualizacao();
   // Focus new row
   setTimeout(function(){
     var rows=document.querySelectorAll('#tbl_'+tipo+' .tbl-row, #tblInv .tbl-row-5');
@@ -2159,8 +2192,217 @@ function confirmDelItem(){
     agendarSalvar();
   }
   _pendingDel=null;
+  marcarAtualizacao();
   document.getElementById('confirmDelModal').classList.add('hidden');
   renderAll();
+}
+
+// ── Última atualização: só muda quando um VALOR é alterado (abrir o app não conta) ──
+function renderUltAtual(){
+  var el=document.getElementById('ultAtualTxt'); if(!el) return;
+  var t=extras&&extras.ultAtual, txt='—';
+  if(t){ var d=new Date(t); txt=d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
+  el.textContent=txt;
+  var m=document.getElementById('updMobileTxt'); if(m) m.textContent=txt;
+}
+function marcarAtualizacao(){
+  extras.ultAtual=Date.now();
+  renderUltAtual();
+  agendarSalvarExtras();
+}
+
+// ── Dicas ao passar o mouse (o que faz + como usar + fórmulas) ──
+var DICAS_VALOR='<b>Valor</b>: digite só o número e ele é <b>somado</b> ao atual.\nEx.: tem 100, digite 50 → 150\n<b>−</b> subtrai: -20 → 130\n<b>=</b> substitui: =80 → 80\nEnter confirma · Esc cancela.';
+var DICAS=[
+  ['#topSalario','<b>Salário base</b>: sua renda mensal fixa, usada como referência. Edite e salva sozinho.'],
+  ['.topbar-salary','<b>Salário base</b>: sua renda mensal fixa, usada como referência. Edite e salva sozinho.'],
+  ['#ultAtual,#updMobile','<b>Última atualização</b>: mostra quando você alterou valores pela última vez.\nSó abrir o app não muda essa data.'],
+  ['[onclick*="abrirCopiar"]','<b>Copiar mês</b>: copia entradas, gastos ou investimentos do mês atual para outros meses.\nEscolha o que copiar e os meses de destino.'],
+  ['[onclick*="abrirPeriodo"]','<b>Relatório por período</b>: gera um PDF somando os meses que você escolher.'],
+  ['[onclick*="abrirAdmin"]','<b>Painel de acesso</b>: liberar, revogar e gerar códigos de acesso (só administrador).'],
+  ['[onclick*="settingsModal"]','<b>Ferramentas</b>: nome, renda base, meta mensal, divisão de renda, tema e sair da conta.'],
+  ['[onclick*="navTo(\'painel\')"]','<b>Painel</b>: resumo do mês, meta, orçamento por categoria e reserva de emergência.'],
+  ['[onclick*="navTo(\'entradas\')"]','<b>Entradas</b>: tudo que entra no mês (salário, extras, vendas).'],
+  ['[onclick*="navTo(\'saidas\')"]','<b>Saídas</b>: gastos do mês em Fixas, Variáveis e Outros.'],
+  ['[onclick*="navTo(\'investimentos\')"]','<b>Investimentos</b>: o que você investiu no mês + simulador de rentabilidade.'],
+  ['[onclick*="navTo(\'dividas\')"]','<b>Dívidas</b>: acompanhe parcelas, o que já pagou e o saldo devedor.'],
+  ['[onclick*="navTo(\'anual\')"]','<b>Anual</b>: visão dos 12 meses com gráfico e tabela. Dá para exportar em PDF.'],
+  ['.mb','Clique para ver e editar os lançamentos deste mês.'],
+  ['.tv',DICAS_VALOR],
+  ['#resAtual','<b>Já guardado</b>: quanto você já tem na reserva.\nDigite só o número para <b>somar</b> (ex.: 200), <b>−</b> para subtrair (-50) ou <b>=</b> para substituir (=1000).'],
+  ['input[placeholder="Descrição"]','Nome do lançamento. Ex.: Aluguel, Salário, Mercado.'],
+  ['input[placeholder="Obs."]','Anotação livre (opcional). Ex.: dia do vencimento, cartão usado.'],
+  ['input[placeholder="Investimento"]','Nome do investimento. Ex.: Tesouro Selic, CDB, Ações.'],
+  ['input[placeholder="Corretora/banco"]','Onde o dinheiro está aplicado.'],
+  ['.del-btn','Excluir esta linha (pede confirmação antes).'],
+  ['[onclick*="addItem("]','<b>Adicionar</b> uma nova linha. Depois digite a descrição e o valor (o valor soma ao atual; use − para subtrair).'],
+  ['[onclick*="abrirExtrato"]','<b>Importar CSV</b>: traz de uma vez os lançamentos da fatura ou extrato (arquivo .csv).'],
+  ['[onclick*="PDF("]','<b>PDF</b>: baixa esta tela em PDF para guardar ou enviar.'],
+  ['.filter-input','Digite para filtrar a lista pelo nome ou observação.'],
+  ['#metaVal','<b>Meta do mês</b>: quanto você quer sobrar neste mês (R$). A barra mostra o quanto falta.\nFórmula: Saldo = Entradas − Gastos − Investimentos.'],
+  ['#metaDesc','Observação da meta (opcional). Ex.: viagem, quitar cartão.'],
+  ['input[placeholder="Limite R$"]','<b>Limite da categoria</b>: máximo que quer gastar. Verde até 80%, âmbar acima disso, vermelho ao estourar.\nFórmula: % = Realizado ÷ Limite. Vale para todos os meses.'],
+  ['#resMeta','<b>Meta da reserva</b>: quanto quer ter guardado para emergências (o ideal é de 3 a 6 meses de gastos).'],
+  ['#resPrazo','<b>Prazo</b> em meses para completar a reserva.\nFórmula: guardar por mês = (Meta − Já guardado) ÷ Prazo.'],
+  ['[onclick*="sugerirReserva"]','Preenche a meta com 6 vezes os seus gastos do mês.'],
+  ['#cInicial','<b>Valor inicial</b>: quanto você já tem investido hoje.'],
+  ['[onclick*="usarTotalInvestido"]','Puxa o total investido neste mês para o valor inicial.'],
+  ['#cAporte','<b>Aporte mensal</b>: quanto vai investir todo mês (entra no fim de cada mês).\nFórmula: Patrimônio = Inicial×(1+i)ⁿ + Aporte×[((1+i)ⁿ − 1) ÷ i]'],
+  ['#cTaxa','<b>Taxa</b> de rentabilidade (juros compostos). Escolha ao lado se é ao ano, ao mês ou ao dia.'],
+  ['#cPer','Taxas anual e diária são convertidas em mensal:\nmensal = (1+anual)^(1/12) − 1\nmensal = (1+diária)^30 − 1'],
+  ['#cPrazo','<b>Prazo</b> da projeção. Escolha ao lado se é em dias, meses ou anos.'],
+  ['#cUni','Unidade do prazo. 1 mês = 30 dias; 1 ano = 12 meses.'],
+  ['#cMeta','<b>Meta de patrimônio</b> (opcional): mostra o aporte mensal necessário para chegar nela no prazo.'],
+  ['#calcLongo select','Escolha o ano: a projeção vai do mês atual até dezembro do ano escolhido.'],
+  ['#calcLongo .ano-nav-btn','Passa para o ano anterior ou seguinte na projeção.'],
+  ['[oninput*="\'parcela\'"]','<b>Valor da parcela</b> que você paga por mês.'],
+  ['[oninput*="\'total\'"]','<b>Nº de parcelas</b> totais da dívida.'],
+  ['[oninput*="\'pagas\'"]','<b>Parcelas pagas</b> até agora. Saldo devedor = (Total − Pagas) × Parcela.'],
+  ['[oninput*="\'original\'"]','<b>Valor original</b> (opcional) da dívida, para comparar com o que você já pagou.'],
+  ['[onclick*="pagarParcela"]','Soma 1 às parcelas pagas e atualiza o saldo devedor.']
+];
+function aplicarDicas(){
+  DICAS.forEach(function(r){
+    try{ document.querySelectorAll(r[0]).forEach(function(el){ if(!el.dataset.tip) el.dataset.tip=r[1]; }); }catch(e){}
+  });
+  document.querySelectorAll('[title]').forEach(function(el){
+    if(el.closest('svg')) return;
+    if(!el.dataset.tip && el.getAttribute('title')) el.dataset.tip=el.getAttribute('title');
+    el.removeAttribute('title');
+  });
+}
+(function(){
+  var tip=null, timer=null, alvo=null, tmr=null;
+  function el(){ if(!tip){ tip=document.createElement('div'); tip.className='hov-tip'; document.body.appendChild(tip);} return tip; }
+  function esconder(){ clearTimeout(timer); alvo=null; if(tip) tip.classList.remove('on'); }
+  function mostrar(t){
+    var d=el(); d.innerHTML=t.dataset.tip; d.style.left='0px'; d.style.top='0px'; d.classList.add('on');
+    var r=t.getBoundingClientRect(), w=d.offsetWidth, h=d.offsetHeight;
+    var left=Math.min(Math.max(8,r.left+r.width/2-w/2),window.innerWidth-w-8);
+    var top=r.bottom+8; if(top+h>window.innerHeight-8) top=Math.max(8,r.top-h-8);
+    d.style.left=left+'px'; d.style.top=top+'px';
+  }
+  document.addEventListener('mouseover',function(e){
+    var t=e.target.closest&&e.target.closest('[data-tip]');
+    if(!t){ esconder(); return; }
+    if(t===alvo) return;
+    esconder(); alvo=t;
+    if(document.activeElement===t&&t.tagName==='INPUT') return;
+    timer=setTimeout(function(){ if(alvo===t) mostrar(t); },350);
+  });
+  document.addEventListener('mouseout',function(e){ if(alvo&&!alvo.contains(e.relatedTarget)) esconder(); });
+  ['mousedown','focusin','scroll','keydown'].forEach(function(ev){ document.addEventListener(ev,esconder,true); });
+  // celular: segurar o dedo (0,5 s) mostra a dica
+  document.addEventListener('touchstart',function(e){
+    var t=e.target.closest&&e.target.closest('[data-tip]'); if(!t) return;
+    clearTimeout(tmr); tmr=setTimeout(function(){ mostrar(t); setTimeout(esconder,4000); },500);
+  },{passive:true});
+  ['touchend','touchmove','touchcancel'].forEach(function(ev){ document.addEventListener(ev,function(){ clearTimeout(tmr); },{passive:true}); });
+  var deb=null;
+  function agendar(){ clearTimeout(deb); deb=setTimeout(aplicarDicas,60); }
+  function iniciar(){ aplicarDicas(); new MutationObserver(agendar).observe(document.body,{childList:true,subtree:true}); }
+  if(document.body) iniciar(); else document.addEventListener('DOMContentLoaded',iniciar);
+})();
+
+// ── Campos de valor: digite direto e o valor é SOMADO (ou subtraído) ao atual ──
+// Sem sinal = soma (ou o modo escolhido). "-20" subtrai, "+50" soma, "=80" substitui.
+var _val=null;
+function valRound(v){return Math.round(v*100)/100;}
+function valAlvo(el){
+  if(el.dataset.vkind==='reserva') return {get:function(){return extras.reserva.atual||0;},set:function(v){extras.reserva.atual=v;}};
+  var arr=dados[curMes]&&dados[curMes][el.dataset.t]; if(!arr) return null;
+  var item=arr.find(function(i){return i.id===el.dataset.id;}); if(!item) return null;
+  return {get:function(){return item.valor||0;},set:function(v){item.valor=v;}};
+}
+function valCalc(base,txt,mode){
+  var t=String(txt||'').trim();
+  if(!t) return {v:base,op:'',d:0};
+  var c=t.charAt(0);
+  if(c==='=') {var s=avaliarValorExpr(t.slice(1)); return {v:s,op:'=',d:s};}
+  var d=avaliarValorExpr(t);
+  if(c==='+'||c==='-') return {v:base+d,op:d<0?'-':'+',d:Math.abs(d)};
+  if(mode==='sub') return {v:base-d,op:'-',d:d};
+  if(mode==='set') return {v:d,op:'=',d:d};
+  return {v:base+d,op:'+',d:d};
+}
+function valTipEl(){
+  var t=document.getElementById('valTip');
+  if(t) return t;
+  t=document.createElement('div'); t.id='valTip'; t.className='val-tip hidden';
+  t.innerHTML='<div class="val-modes">'+
+    ['add:+ Somar','sub:− Subtrair','set:= Substituir'].map(function(x){var a=x.split(':');return '<button type="button" data-m="'+a[0]+'" onmousedown="event.preventDefault()" ontouchstart="event.preventDefault();valMode(\''+a[0]+'\')" onclick="valMode(\''+a[0]+'\')">'+a[1]+'</button>';}).join('')+
+    '</div><div class="val-formula" id="valFormula"></div>';
+  document.body.appendChild(t);
+  window.addEventListener('scroll',valPosTip,true);
+  window.addEventListener('resize',valPosTip);
+  return t;
+}
+function valPosTip(){
+  var t=document.getElementById('valTip'); if(!t||t.classList.contains('hidden')||!_val) return;
+  var r=_val.el.getBoundingClientRect(), w=t.offsetWidth, h=t.offsetHeight;
+  var left=Math.min(Math.max(8,r.right-w),window.innerWidth-w-8);
+  var top=r.top-h-8; if(top<8) top=r.bottom+8;
+  t.style.left=left+'px'; t.style.top=top+'px';
+}
+function valAtualizaTip(){
+  if(!_val) return;
+  var t=valTipEl();
+  Array.prototype.forEach.call(t.querySelectorAll('.val-modes button'),function(b){b.classList.toggle('on',b.dataset.m===_val.mode);});
+  var r=valCalc(_val.base,_val.el.value,_val.mode), f=document.getElementById('valFormula');
+  if(!r.op){
+    f.innerHTML=(_val.base?'Atual <b>'+fmtR(_val.base)+'</b> · ':'')+'digite o valor para '+(_val.mode==='sub'?'subtrair':(_val.mode==='set'?'substituir':'somar'))+' <span style="opacity:.8">(ou use + − =)</span>';
+  }else if(r.op==='='){
+    f.innerHTML='Novo valor: <b>'+fmtR(r.v)+'</b>';
+  }else{
+    f.innerHTML=fmtR(_val.base)+' '+(r.op==='-'?'−':'+')+' '+fmtR(r.d)+' = <b>'+fmtR(r.v)+'</b>';
+  }
+  valPosTip();
+}
+function valMode(m){
+  if(!_val) return;
+  _val.mode=m;
+  valInput(_val.el);
+  try{_val.el.focus();}catch(e){}
+}
+function valFocus(el){
+  var a=valAlvo(el); if(!a) return;
+  _val={el:el,base:a.get(),mode:'add',a:a,ph:el.placeholder};
+  el.value='';
+  if(_val.base) el.placeholder=fmtRawBR(_val.base);
+  valTipEl().classList.remove('hidden');
+  valAtualizaTip();
+}
+function valInput(el){
+  if(!_val||_val.el!==el){ valFocus(el); if(!_val) return; }
+  var r=valCalc(_val.base,el.value,_val.mode), novo=valRound(r.v);
+  if(novo!==valRound(_val.a.get())){
+    _val.a.set(novo);
+    marcarAtualizacao();
+  }
+  if(el.dataset.vkind==='reserva'){
+    var o=document.getElementById('resOut'); if(o) o.innerHTML=reservaOutHTML();
+    agendarSalvarExtras();
+  }else{
+    renderTopChips();
+    atualizarTotaisAba();
+    agendarSalvar();
+  }
+  valAtualizaTip();
+}
+function valBlur(el){
+  var a=valAlvo(el);
+  if(a){ var v=a.get(); el.value=v?fmtRawBR(v):''; }
+  if(_val&&_val.el===el){ el.placeholder=_val.ph; _val=null; }
+  var t=document.getElementById('valTip'); if(t) t.classList.add('hidden');
+}
+function valKey(ev,el){
+  if(ev.key==='Enter'){ ev.preventDefault(); el.blur(); }
+  else if(ev.key==='Escape'&&_val&&_val.el===el){
+    _val.a.set(_val.base); el.value=''; valInput(el); el.blur();
+  }
+}
+function valInputHTML(valor,extra){
+  return '<input class="tv" type="text" inputmode="decimal" autocomplete="off" value="'+(valor?fmtRawBR(valor):'')+'" placeholder="+0,00 / −0,00" '+extra+' onfocus="valFocus(this)" oninput="valInput(this)" onblur="valBlur(this)" onkeydown="valKey(event,this)">';
 }
 
 function avaliarValorExpr(str){
@@ -2184,7 +2426,7 @@ function onItemChange(el){
   if(!arr) return;
   var item=arr.find(function(i){return i.id===id;});
   if(!item) return;
-  item[f]=f==='valor'?avaliarValorExpr(el.value):el.value;
+  item[f]=el.value;
   renderTopChips();
   atualizarTotaisAba();
   agendarSalvar();
@@ -2221,7 +2463,8 @@ function salvarCamposAtivos(){
     if(!t||!dados[curMes]||!dados[curMes][t]) return;
     var item=(dados[curMes][t]||[]).find(function(i){return i.id===id;});
     if(!item) return;
-    item[f]=f==='valor'?avaliarValorExpr(el.value):el.value;
+    if(f==='valor') return; // valor já é atualizado em tempo real por valInput
+    item[f]=el.value;
   });
   // Save meta if visible
   var mv=document.getElementById('metaVal'), md=document.getElementById('metaDesc');
@@ -2328,6 +2571,7 @@ async function executarCopia(){
 
   await Promise.all(promises);
   document.getElementById('copiarModal').classList.add('hidden');
+  marcarAtualizacao();
   showToast('Copiado para '+monthChecks.length+' mês(es)!');
   renderAll();
 }
@@ -2481,6 +2725,7 @@ function importarExtrato(){
   });
 
   if(importados){
+    marcarAtualizacao();
     agendarSalvar();
     renderAll();
     document.getElementById('extratoModal').classList.add('hidden');
