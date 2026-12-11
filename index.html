@@ -1738,26 +1738,40 @@ function onCalcChange(){
   agendarSalvarExtras();
   atualizarCalc();
 }
-function setHorizonte(a){
-  document.getElementById('cUni').value='a';
-  document.getElementById('cPrazo').value=a;
+// Projeção por ano do calendário: o prazo vai do mês atual até dezembro do ano escolhido.
+function calcAnoBase(){ var d=new Date(); return {ano:d.getFullYear(),mes:d.getMonth()}; }
+function calcMesesAteAno(Y){ var b=calcAnoBase(); return (Y-b.ano)*12+(12-b.mes); }
+function calcAnoAlvo(c){
+  var b=calcAnoBase(), m=Math.max(1,Math.ceil(calcMeses(c)-1e-9));
+  return b.ano+Math.floor((b.mes+m-1)/12);
+}
+function setAnoAlvo(Y){
+  var b=calcAnoBase(); Y=parseInt(Y,10);
+  if(isNaN(Y)||Y<b.ano) Y=b.ano;
+  var m=calcMesesAteAno(Y); if(m>CALC_MAX.m){ m=CALC_MAX.m; }
+  document.getElementById('cUni').value='m';
+  document.getElementById('cPrazo').value=m;
   onCalcChange();
 }
+function navAnoAlvo(dir){ setAnoAlvo(calcAnoAlvo(extras.calc)+dir); }
 function longoPrazoHTML(c,i,n){
-  var HZ=[1,3,5,10,20,30];
-  var h='<div class="mini-lbl" style="margin-top:14px">Ver longo prazo (mesmos valores e taxa)</div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px">';
-  HZ.forEach(function(a){
-    var on=(c.uni==='a'&&c.prazo===a);
-    h+='<button class="btn-mini" style="'+(on?'background:var(--pos);color:#14141c;border-color:var(--pos)':'')+'" onclick="setHorizonte('+a+')">'+a+(a===1?' ano':' anos')+'</button>';
-  });
+  var b=calcAnoBase(), alvo=calcAnoAlvo(c);
+  var alinhado=(c.uni==='m'&&c.prazo===calcMesesAteAno(alvo));
+  var h='<div class="mini-lbl" style="margin-top:14px">Projeção até o fim do ano (mesmos valores e taxa)</div>';
+  h+='<div class="ano-nav" style="margin:8px 0 12px">';
+  h+='<div class="ano-nav-btn" onclick="navAnoAlvo(-1)"><i class="ti ti-chevron-left"></i></div>';
+  h+='<select class="mini-in ano-label" style="width:auto;text-align:center;font-weight:700" onchange="setAnoAlvo(this.value)">';
+  for(var Y=b.ano;calcMesesAteAno(Y)<=CALC_MAX.m;Y++) h+='<option value="'+Y+'"'+(Y===alvo?' selected':'')+'>'+Y+'</option>';
+  h+='</select>';
+  h+='<div class="ano-nav-btn" onclick="navAnoAlvo(1)"><i class="ti ti-chevron-right"></i></div>';
   h+='</div>';
-  var anos=Math.min(60,Math.max(5,Math.ceil(n/12-1e-9)));
-  h+='<div class="ano-table-wrap" style="max-height:320px;overflow-y:auto"><table class="ano-table"><thead><tr><th>Ano</th><th class="num">Investido</th><th class="num">Juros</th><th class="num">Patrimônio</th></tr></thead><tbody>';
-  for(var y=1;y<=anos;y++){
-    var fv=calcFV(c.inicial,c.aporte,i,y*12), inv=c.inicial+c.aporte*12*y, rd=fv-inv;
-    var dest=(c.uni==='a'&&c.prazo===y);
-    h+='<tr'+(dest?' style="background:rgba(163,224,106,.10);font-weight:700"':'')+'><td>'+y+'º</td><td class="num" style="color:#c4b5ff">'+fmtR(inv)+'</td><td class="num" style="color:'+(rd>=0?'#a3e06a':'#e05252')+'">'+(rd>=0?'+':'')+fmtR(rd)+'</td><td class="num" style="color:#a3e06a">'+fmtR(fv)+'</td></tr>';
+  var ate=Math.min(b.ano+59,Math.max(alvo,b.ano+4));
+  h+='<div class="ano-table-wrap" style="max-height:320px;overflow-y:auto"><table class="ano-table"><thead><tr><th>Até o fim de</th><th class="num">Investido</th><th class="num">Juros</th><th class="num">Patrimônio</th></tr></thead><tbody>';
+  for(var y=b.ano;y<=ate;y++){
+    var m=calcMesesAteAno(y); if(m>CALC_MAX.m) break;
+    var fv=calcFV(c.inicial,c.aporte,i,m), inv=c.inicial+c.aporte*m, rd=fv-inv;
+    var dest=(alinhado&&y===alvo);
+    h+='<tr'+(dest?' style="background:rgba(163,224,106,.10);font-weight:700"':'')+'><td>'+y+'</td><td class="num" style="color:#c4b5ff">'+fmtR(inv)+'</td><td class="num" style="color:'+(rd>=0?'#a3e06a':'#e05252')+'">'+(rd>=0?'+':'')+fmtR(rd)+'</td><td class="num" style="color:#a3e06a">'+fmtR(fv)+'</td></tr>';
   }
   h+='</tbody></table></div>';
   return h;
