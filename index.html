@@ -1715,6 +1715,7 @@ function calcCardHTML(){
   h+='<div class="span2"><div class="mini-lbl">Meta de patrimônio (opcional, R$)</div><input class="mini-in" id="cMeta" type="number" step="any" min="0" value="'+numIn(c.meta)+'" oninput="onCalcChange()"></div>';
   h+='</div><div id="calcOut"></div>';
   h+='<div style="position:relative;height:240px;margin-top:6px"><canvas id="invChart"></canvas></div>';
+  h+='<div id="calcLongo"></div>';
   h+='<div class="disclaimer">Simulação com taxa constante e sem considerar impostos, taxas ou inflação. Mês considerado com 30 dias; aporte mensal entra ao fim de cada mês completo. Não é garantia de rentabilidade: investimentos variam conforme o produto e o mercado.</div></div>';
   return h;
 }
@@ -1737,6 +1738,30 @@ function onCalcChange(){
   agendarSalvarExtras();
   atualizarCalc();
 }
+function setHorizonte(a){
+  document.getElementById('cUni').value='a';
+  document.getElementById('cPrazo').value=a;
+  onCalcChange();
+}
+function longoPrazoHTML(c,i,n){
+  var HZ=[1,3,5,10,20,30];
+  var h='<div class="mini-lbl" style="margin-top:14px">Ver longo prazo (mesmos valores e taxa)</div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px">';
+  HZ.forEach(function(a){
+    var on=(c.uni==='a'&&c.prazo===a);
+    h+='<button class="btn-mini" style="'+(on?'background:var(--pos);color:#14141c;border-color:var(--pos)':'')+'" onclick="setHorizonte('+a+')">'+a+(a===1?' ano':' anos')+'</button>';
+  });
+  h+='</div>';
+  var anos=Math.min(60,Math.max(5,Math.ceil(n/12-1e-9)));
+  h+='<div class="ano-table-wrap" style="max-height:320px;overflow-y:auto"><table class="ano-table"><thead><tr><th>Ano</th><th class="num">Investido</th><th class="num">Juros</th><th class="num">Patrimônio</th></tr></thead><tbody>';
+  for(var y=1;y<=anos;y++){
+    var fv=calcFV(c.inicial,c.aporte,i,y*12), inv=c.inicial+c.aporte*12*y, rd=fv-inv;
+    var dest=(c.uni==='a'&&c.prazo===y);
+    h+='<tr'+(dest?' style="background:rgba(163,224,106,.10);font-weight:700"':'')+'><td>'+y+'º</td><td class="num" style="color:#c4b5ff">'+fmtR(inv)+'</td><td class="num" style="color:'+(rd>=0?'#a3e06a':'#e05252')+'">'+(rd>=0?'+':'')+fmtR(rd)+'</td><td class="num" style="color:#a3e06a">'+fmtR(fv)+'</td></tr>';
+  }
+  h+='</tbody></table></div>';
+  return h;
+}
 function atualizarCalc(){
   var c=extras.calc, out=document.getElementById('calcOut'); if(!out) return;
   var i=calcTaxaMes(c), n=calcMeses(c), mf=Math.floor(n+1e-9), pt=calcPrazoTxt(c);
@@ -1757,6 +1782,7 @@ function atualizarCalc(){
     }
   }
   out.innerHTML=h;
+  var lg=document.getElementById('calcLongo'); if(lg) lg.innerHTML=longoPrazoHTML(c,i,n);
   // Pontos do gráfico (em meses) com granularidade conforme o prazo
   var pts=[], step, lbl;
   if(n<=3){ var dias=Math.round(n*30); step=Math.max(1,Math.ceil(dias/60)); for(var d=0;d<=dias;d+=step) pts.push([d/30,d===0?'Hoje':d+'d']); if(pts[pts.length-1][0]<n-1e-9) pts.push([n,dias+'d']); }
